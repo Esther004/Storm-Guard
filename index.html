@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather App</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛅</text></svg>">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -1000px 0; }
+      100% { background-position: 1000px 0; }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(-45deg, #667eea, #764ba2, #f093fb, #4facfe);
+      background-size: 400% 400%;
+      animation: gradientShift 15s ease infinite;
+      min-height: 100vh;
+      padding: 1rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    .loading, .error-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      color: white;
+      font-size: 1.25rem;
+    }
+
+    .loading-spinner {
+      width: 60px;
+      height: 60px;
+      border: 4px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 1rem;
+    }
+
+    .loading-text {
+      margin-top: 1rem;
+      font-size: 1rem;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error-box {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 1rem;
+      padding: 2.5rem;
+      max-width: 28rem;
+      text-align: center;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      animation: fadeInUp 0.5s ease;
+    }
+
+    .error-icon {
+      width: 3rem;
+      height: 3rem;
+      color: #ef4444;
+      margin: 0 auto 1rem;
+    }
+
+    .error-text {
+      color: #1f2937;
+      margin-bottom: 1.5rem;
+      font-size: 1.1rem;
+    }
+
+    .debug-info {
+      background: rgba(0, 0, 0, 0.1);
+      padding: 1rem;
+      border-radius: 0.5rem;
+      margin-top: 1rem;
+      font-size: 0.85rem;
+      text-align: left;
+      color: #4b5563;
+    }
+
+    .alert {
+      border-radius: 1rem;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+      color: white;
+      backdrop-filter: blur(10px);
+      animation: fadeInUp 0.6s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .alert::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      animation: shimmer 3s infinite;
+    }
+
+    .alert-danger { background: linear-gradient(135deg, #f43f5e 0%, #dc2626 100%); }
+    .alert-warning { background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); }
+    .alert-info { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
+
+    .alert-header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 1rem;
+      font-size: 1.25rem;
+      font-weight: bold;
+    }
+
+    .alert-icon {
+      width: 1.5rem;
+      height: 1.5rem;
+      margin-right: 0.5rem;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .alert-tips {
+      list-style: none;
+    }
+
+    .alert-tips li {
+      margin-bottom: 0.5rem;
+      font-size: 0.95rem;
+      padding-left: 0.5rem;
+    }
+
+    .weather-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px);
+      border-radius: 2rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      padding: 2.5rem;
+      animation: fadeInUp 0.7s ease;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .weather-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .weather-header h1 {
+      font-size: 2.5rem;
+      font-weight: bold;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.5rem;
+    }
+
+    .weather-header p {
+      color: #6b7280;
+      font-size: 1.1rem;
+    }
+
+    .location-coords {
+      font-size: 0.85rem;
+      color: #9ca3af;
+      margin-top: 0.25rem;
+    }
+
+    .weather-main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 2rem;
+      padding: 2rem;
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+      border-radius: 1.5rem;
+    }
+
+    .weather-icon {
+      width: 6rem;
+      height: 6rem;
+      margin-bottom: 1rem;
+      animation: float 3s ease-in-out infinite;
+      filter: drop-shadow(0 10px 15px rgba(0, 0, 0, 0.1));
+    }
+
+    .weather-description {
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 1rem;
+      text-transform: capitalize;
+    }
+
+    .temperature {
+      font-size: 5rem;
+      font-weight: bold;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+
+    .feels-like {
+      color: #6b7280;
+      margin-top: 0.5rem;
+      font-size: 1.1rem;
+    }
+
+    .dressing-guide {
+      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+      border-radius: 1.5rem;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      color: white;
+      box-shadow: 0 10px 15px -3px rgba(251, 191, 36, 0.3);
+    }
+
+    .dressing-guide h3 {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .dressing-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    .dressing-item {
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      padding: 0.5rem 1rem;
+      border-radius: 2rem;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: transform 0.2s ease;
+    }
+
+    .dressing-item:hover {
+      transform: scale(1.05);
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .weather-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .weather-detail {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      cursor: pointer;
+    }
+
+    .weather-detail:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 15px 30px -10px rgba(59, 130, 246, 0.3);
+    }
+
+    .detail-icon {
+      width: 2rem;
+      height: 2rem;
+      color: #3b82f6;
+      margin-bottom: 0.75rem;
+    }
+
+    .detail-label {
+      font-size: 0.875rem;
+      color: #6b7280;
+      margin-bottom: 0.5rem;
+      font-weight: 500;
+    }
+
+    .detail-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #1f2937;
+    }
+
+    .refresh-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      font-weight: 600;
+      padding: 1rem 1.5rem;
+      border-radius: 1rem;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      font-size: 1.1rem;
+      box-shadow: 0 10px 15px -3px rgba(102, 126, 234, 0.3);
+    }
+
+    .refresh-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 15px 25px -5px rgba(102, 126, 234, 0.4);
+    }
+
+    .refresh-btn:active {
+      transform: translateY(0);
+    }
+
+    svg {
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 768px) {
+      .weather-header h1 {
+        font-size: 2rem;
+      }
+      
+      .temperature {
+        font-size: 4rem;
+      }
+      
+      .weather-icon {
+        width: 5rem;
+        height: 5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    const apiKey = 'a13adb0e40c2d0aa2be1d21db7f715ec';
+    const app = document.getElementById('app');
+    let weatherData = null;
+    let alerts = [];
+    let dressingGuide = [];
+    let userCoords = null;
+
+    function init() {
+      showLoading();
+      getLocation();
+    }
+
+    function showLoading() {
+      app.innerHTML = `
+        <div class="loading">
+          <div class="loading-spinner"></div>
+          <div class="loading-text">Getting your location...</div>
+        </div>
+      `;
+    }
+
+    function showError(message, debugInfo = null) {
+      const debugHTML = debugInfo ? `
+        <div class="debug-info">
+          <strong>Debug Info:</strong><br>
+          ${debugInfo}
+        </div>
+      ` : '';
+
+      app.innerHTML = `
+        <div class="error-container">
+          <div class="error-box">
+            <svg class="error-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+            </svg>
+            <p class="error-text">${message}</p>
+            ${debugHTML}
+            <button class="refresh-btn" onclick="init()">Try Again</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function getLocation() {
+      if (navigator.geolocation) {
+        // Request high accuracy location
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            userCoords = {
+              lat: position.coords.latitude,
+              lon: position.coords.longitude,
+              accuracy: position.coords.accuracy
+            };
+            console.log('Location obtained:', userCoords);
+            getWeather(userCoords.lat, userCoords.lon);
+          },
+          (error) => {
+            let errorMsg = 'Unable to retrieve your location. ';
+            let debugInfo = `Error code: ${error.code}<br>`;
+            
+            switch(error.code) {
+              case error.PERMISSION_DENIED:
+                errorMsg += 'Please enable location permissions in your browser.';
+                debugInfo += 'User denied location access';
+                break;
+              case error.POSITION_UNAVAILABLE:
+                errorMsg += 'Location information is unavailable.';
+                debugInfo += 'Position unavailable';
+                break;
+              case error.TIMEOUT:
+                errorMsg += 'Location request timed out.';
+                debugInfo += 'Request timeout';
+                break;
+              default:
+                errorMsg += 'An unknown error occurred.';
+                debugInfo += 'Unknown error';
+            }
+            
+            showError(errorMsg, debugInfo);
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+          }
+        );
+      } else {
+        showError('Geolocation is not supported by your browser.');
+      }
+    }
+
+    function getWeather(lat, lon) {
+      const weatherUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+
+      console.log('Fetching weather for:', lat, lon);
+
+      fetch(weatherUrl)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('Weather API request failed');
+          }
+          return response.json();
+        })
+        .then(data => {
+          console.log('Weather data received:', data);
+          weatherData = data;
+          generateAlerts(data);
+          generateDressingGuide(data);
+          renderWeather();
+        })
+        .catch(error => {
+          showError('Error fetching weather data. Please try again later.', `API Error: ${error.message}`);
+          console.error('Error:', error);
+        });
+    }
+
+    function generateDressingGuide(data) {
+      dressingGuide = [];
+      const temp = data.main.temp;
+      const weatherId = data.weather[0].id;
+      const windSpeed = data.wind.speed * 3.6;
+
+      if (temp < 0) {
+        dressingGuide.push('🧥 Heavy winter coat', '🧤 Gloves', '🧣 Scarf', '🎿 Thermal underwear', '🥾 Winter boots', '🎩 Warm hat');
+      } else if (temp < 10) {
+        dressingGuide.push('🧥 Jacket or coat', '🧣 Light scarf', '👖 Long pants', '👟 Closed shoes', '🧤 Light gloves (optional)');
+      } else if (temp < 15) {
+        dressingGuide.push('🧥 Light jacket', '👕 Long-sleeve shirt', '👖 Jeans or pants', '👟 Comfortable shoes');
+      } else if (temp < 20) {
+        dressingGuide.push('👕 Long or short sleeve', '👖 Pants or light jeans', '👟 Sneakers', '🧥 Light jacket (optional)');
+      } else if (temp < 25) {
+        dressingGuide.push('👕 T-shirt', '🩳 Shorts or light pants', '👟 Comfortable shoes', '🕶️ Sunglasses');
+      } else if (temp < 30) {
+        dressingGuide.push('👕 Light t-shirt', '🩳 Shorts', '🩴 Sandals or light shoes', '🕶️ Sunglasses', '🧢 Hat for shade');
+      } else {
+        dressingGuide.push('👕 Breathable clothing', '🩳 Light shorts', '🩴 Sandals', '🧢 Wide-brim hat', '🕶️ Sunglasses', '☀️ Sunscreen essential');
+      }
+
+      if (weatherId >= 500 && weatherId < 600) {
+        dressingGuide.push('☂️ Umbrella', '🧥 Waterproof jacket', '👢 Waterproof shoes');
+      }
+      
+      if (weatherId >= 600 && weatherId < 700) {
+        dressingGuide.push('🧥 Waterproof coat', '🥾 Winter boots', '🧤 Waterproof gloves');
+      }
+
+      if (windSpeed > 30) {
+        dressingGuide.push('🧥 Windbreaker', '🧢 Secure hat');
+      }
+    }
+
+    function generateAlerts(data) {
+      alerts = [];
+      const temp = data.main.temp;
+      const windSpeed = data.wind.speed * 3.6;
+      const weatherId = data.weather[0].id;
+
+      if (weatherId >= 500 && weatherId < 600) {
+        if (weatherId >= 502 && weatherId <= 531) {
+          alerts.push({
+            severity: 'warning',
+            title: 'Heavy Rain Alert',
+            tips: [
+              '☂️ Carry an umbrella before going outside',
+              '🧥 Wear waterproof clothing',
+              '🚗 Drive carefully - roads may be slippery',
+              '👟 Avoid walking through flooded areas'
+            ]
+          });
+        } else {
+          alerts.push({
+            severity: 'info',
+            title: 'Rain Expected',
+            tips: [
+              '☂️ Carry an umbrella just in case',
+              '👟 Wear appropriate footwear'
+            ]
+          });
+        }
+      }
+
+      if (weatherId >= 200 && weatherId < 300) {
+        alerts.push({
+          severity: 'danger',
+          title: '⚡ Thunderstorm Warning',
+          tips: [
+            '⚡ Stay indoors if possible',
+            '🚫 Do NOT touch electrical appliances directly',
+            '🌳 Avoid standing under trees',
+            '📱 Unplug sensitive electronics',
+            '🏊 Stay away from water bodies',
+            '🚗 If driving, pull over safely and wait'
+          ]
+        });
+      }
+
+      if (weatherId >= 600 && weatherId < 700) {
+        alerts.push({
+          severity: 'warning',
+          title: '❄️ Snow Alert',
+          tips: [
+            '🧥 Dress warmly in multiple layers',
+            '🚗 Drive with extreme caution',
+            '👟 Wear appropriate winter footwear',
+            '🏠 Stay indoors if possible'
+          ]
+        });
+      }
+
+      if (temp < 10) {
+        alerts.push({
+          severity: 'info',
+          title: 'Cold Weather',
+          tips: [
+            '🧥 Dress warmly in layers',
+            '🧣 Wear a scarf and gloves',
+            '☕ Stay hydrated with warm drinks'
+          ]
+        });
+      }
+
+      if (temp > 35) {
+        alerts.push({
+          severity: 'warning',
+          title: 'High Temperature Alert',
+          tips: [
+            '💧 Stay hydrated - drink plenty of water',
+            '🧢 Wear light-colored, loose clothing',
+            '☀️ Use sunscreen and wear a hat',
+            '🏠 Stay in shaded or air-conditioned areas'
+          ]
+        });
+      }
+
+      if (windSpeed > 40) {
+        alerts.push({
+          severity: 'warning',
+          title: 'Strong Wind Alert',
+          tips: [
+            '🌬️ Secure loose outdoor objects',
+            '🚗 Drive with caution',
+            '🌳 Stay away from trees and power lines'
+          ]
+        });
+      }
+    }
+
+    function getWeatherIcon(weatherId) {
+      if (weatherId === 800) {
+        return '<svg class="weather-icon" fill="currentColor" viewBox="0 0 24 24" style="color: #fbbf24;"><circle cx="12" cy="12" r="5" fill="currentColor"></circle><line x1="12" y1="1" x2="12" y2="3" stroke="currentColor" stroke-width="2"></line><line x1="12" y1="21" x2="12" y2="23" stroke="currentColor" stroke-width="2"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" stroke="currentColor" stroke-width="2"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" stroke="currentColor" stroke-width="2"></line><line x1="1" y1="12" x2="3" y2="12" stroke="currentColor" stroke-width="2"></line><line x1="21" y1="12" x2="23" y2="12" stroke="currentColor" stroke-width="2"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" stroke="currentColor" stroke-width="2"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" stroke="currentColor" stroke-width="2"></line></svg>';
+      }
+      if (weatherId >= 801 && weatherId <= 804) {
+        return '<svg class="weather-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #9ca3af;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>';
+      }
+      if (weatherId >= 500 && weatherId < 600) {
+        return '<svg class="weather-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #60a5fa;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path><line x1="8" y1="19" x2="8" y2="21" stroke="currentColor" stroke-width="2"></line><line x1="8" y1="13" x2="8" y2="15" stroke="currentColor" stroke-width="2"></line><line x1="16" y1="19" x2="16" y2="21" stroke="currentColor" stroke-width="2"></line><line x1="16" y1="13" x2="16" y2="15" stroke="currentColor" stroke-width="2"></line><line x1="12" y1="21" x2="12" y2="23" stroke="currentColor" stroke-width="2"></line><line x1="12" y1="15" x2="12" y2="17" stroke="currentColor" stroke-width="2"></line></svg>';
+      }
+      if (weatherId >= 600 && weatherId < 700) {
+        return '<svg class="weather-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #bfdbfe;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path><line x1="8" y1="19" x2="9" y2="22" stroke="currentColor" stroke-width="2"></line><line x1="15" y1="19" x2="16" y2="22" stroke="currentColor" stroke-width="2"></line><line x1="8" y1="13" x2="9" y2="16" stroke="currentColor" stroke-width="2"></line><line x1="15" y1="13" x2="16" y2="16" stroke="currentColor" stroke-width="2"></line></svg>';
+      }
+      if (weatherId >= 200 && weatherId < 300) {
+        return '<svg class="weather-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #eab308;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>';
+      }
+      return '<svg class="weather-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: #9ca3af;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>';
+    }
+
+    function renderWeather() {
+      const alertsHTML = alerts.map(alert => `
+        <div class="alert alert-${alert.severity}">
+          <div class="alert-header">
+            <svg class="alert-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+            </svg>
+            ${alert.title}
+          </div>
+          <ul class="alert-tips">
+            ${alert.tips.map(tip => `<li>${tip}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+
+      const dressingHTML = dressingGuide.length > 0 ? `
+        <div class="dressing-guide">
+          <h3>👔 What to Wear Today</h3>
+          <div class="dressing-items">
+            ${dressingGuide.map(item => `<div class="dressing-item">${item}</div>`).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const coordsHTML = userCoords ? `
+        <p class="location-coords">📍 Lat: ${userCoords.lat.toFixed(4)}, Lon: ${userCoords.lon.toFixed(4)} (Accuracy: ±${Math.round(userCoords.accuracy)}m)</p>
+      ` : '';
+
+      app.innerHTML = `
+        <div class="container">
+          ${alertsHTML}
+          
+          <div class="weather-card">
+            <div class="weather-header">
+              <h1>Current Weather</h1>
+              <p>${weatherData.name}, ${weatherData.sys.country}</p>
+              ${coordsHTML}
+            </div>
+
+            <div class="weather-main">
+              ${getWeatherIcon(weatherData.weather[0].id)}
+              <p class="weather-description">${weatherData.weather[0].description}</p>
+              <p class="temperature">${Math.round(weatherData.main.temp)}°C</p>
+              <p class="feels-like">Feels like ${Math.round(weatherData.main.feels_like)}°C</p>
+            </div>
+
+            ${dressingHTML}
+
+            <div class="weather-grid">
+              <div class="weather-detail">
+                <svg class="detail-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <p class="detail-label">Humidity</p>
+                <p class="detail-value">${weatherData.main.humidity}%</p>
+              </div>
+
+              <div class="weather-detail">
+                <svg class="detail-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                </svg>
+                <p class="detail-label">Wind Speed</p>
+                <p class="detail-value">${weatherData.wind.speed} m/s</p>
+              </div>
+
+              <div class="weather-detail">
+                <svg class="detail-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"></circle>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6l4 2"></path>
+                </svg>
+                <p class="detail-label">Pressure</p>
+                <p class="detail-value">${weatherData.main.pressure} hPa</p>
+              </div>
+
+              <div class="weather-detail">
+                <svg class="detail-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                </svg>
+                <p class="detail-label">Visibility</p>
+                <p class="detail-value">${(weatherData.visibility / 1000).toFixed(1)} km</p>
+              </div>
+
+              <div class="weather-detail">
+                <svg class="detail-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+                <p class="detail-label">Max Temp</p>
+                <p class="detail-value">${Math.round(weatherData.main.temp_max)}°C</p>
+              </div>
+
+              <div class="weather-detail">
+                <svg class="detail-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+                <p class="detail-label">Min Temp</p>
+                <p class="detail-value">${Math.round(weatherData.main.temp_min)}°C</p>
+              </div>
+            </div>
+
+            <button class="refresh-btn" onclick="init()">🔄 Refresh Weather</button>
+          </div>
+        </div>
+      `;
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
